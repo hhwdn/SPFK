@@ -2,6 +2,8 @@
 
 作者：hhwdn
 
+**新手先看：[一键部署](QUICKSTART.md) · [复制指令给 Muse](MUSE_PROMPT.md) · [新手教程](docs/TUTORIAL.md)**
+
 参考视频一比一复刻的 8 步流水线管理、逐镜表生成与交付质检。
 
 ## 功能
