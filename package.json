@@ -1,0 +1,9 @@
+{
+  "name": "video-replication",
+  "version": "1.0.0",
+  "description": "8 步复刻流水线、逐镜 shots.json 模板、提示词拼装、剪最后 3 秒命令与质检清单。",
+  "license": "MIT",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

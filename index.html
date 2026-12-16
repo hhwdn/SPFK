@@ -1,0 +1,78 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>万能视频复刻工作台</title><style>:root{--bg:#0b1020;--card:#151b33;--line:#26305a;--txt:#eef1ff;--mut:#9aa6d6;--acc:#f5c542;--acc2:#6ea8ff;--ok:#3ddc97;--bad:#ff6b81}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;background:radial-gradient(1000px 500px at 80% -10%,#24306b,transparent),var(--bg);color:var(--txt)}
+header{padding:22px 18px 8px;max-width:1100px;margin:auto}h1{margin:0;font-size:26px}.sub{color:var(--mut);margin-top:6px;font-size:14px}
+main{max-width:1100px;margin:auto;padding:14px 18px 40px}.bar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+input,select,textarea{background:#0e1430;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:9px 11px;font-size:14px}
+input[type=search]{flex:1;min-width:180px}button{background:#1d2750;color:var(--txt);border:1px solid var(--line);border-radius:999px;padding:9px 16px;cursor:pointer;font-size:14px}
+button:hover{border-color:var(--acc2)}button.gold{background:linear-gradient(135deg,#ffd76a,#f5a623);color:#231a00;font-weight:700;border:none}
+button.on{background:var(--acc2);color:#06122e;font-weight:700}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.card{background:linear-gradient(160deg,#182142,#121836);border:1px solid var(--line);border-radius:16px;padding:16px}
+.card h3{margin:0 0 8px;font-size:17px}.meta{color:var(--mut);font-size:13px;line-height:1.7}.tag{display:inline-block;padding:2px 9px;border-radius:999px;background:#22306b;font-size:12px;margin:2px 4px 2px 0}
+.tag.hot{background:#5a3a00;color:#ffd76a}.tag.risk{background:#5a1626;color:#ffb3c0}.tag.ok{background:#0d3d2c;color:#8ff0c8}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.row button{flex:1;padding:8px 6px;font-size:13px}
+.stats{display:flex;gap:10px;flex-wrap:wrap}.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 18px}.stat b{font-size:22px;display:block}.stat span{color:var(--mut);font-size:12px}
+dialog{background:#141b3d;color:var(--txt);border:1px solid var(--line);border-radius:16px;width:min(560px,92vw)}dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}dialog input,dialog select,dialog textarea{width:100%}
+pre{background:#0a0f26;border:1px solid var(--line);border-radius:12px;padding:14px;overflow:auto;font-size:13px;white-space:pre-wrap}
+a{color:var(--acc2)}.empty{color:var(--mut);text-align:center;padding:50px 0}footer{color:var(--mut);font-size:12px;text-align:center;padding:20px}
+.step{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.step .n{width:30px;height:30px;border-radius:50%;background:#22306b;display:grid;place-items:center;font-weight:700;flex:none}
+.step.done .n{background:var(--ok);color:#04240f}.step .grow{flex:1}</style></head>
+<body><header><h1>万能视频复刻工作台</h1><div class="sub">8 步复刻流水线、逐镜 shots.json 模板、提示词拼装、剪最后 3 秒命令与质检清单。</div></header><main>
+<div class="bar"><input id="projName" placeholder="项目名，如：停车场手势舞复刻" style="flex:1">
+<input id="duration" type="number" step="0.1" placeholder="原片时长(秒)" style="width:150px">
+<select id="ratio"><option>9:16 竖屏</option><option>16:9 横屏</option><option>1:1 方形</option></select>
+<button class="gold" id="newProj">新建项目</button></div>
+<div class="bar" id="projects"></div>
+<div id="steps"></div>
+<h3>逐镜表 shots.json 生成器</h3>
+<div class="bar"><input id="shotCount" type="number" value="3" min="1" max="30" style="width:90px">
+<button id="genShots">生成镜头表模板</button><button id="copyShots">复制 JSON</button></div>
+<pre id="shotsOut">点「生成镜头表模板」输出逐镜结构，填好每镜动作/运镜/表情后喂给你的视频生成工具。</pre>
+<h3>复刻提示词拼装</h3>
+<div class="bar"><input id="keep" placeholder="固定不变的元素，如：人物脸部、标志性配饰" style="flex:1">
+<input id="scene" placeholder="照原片复刻：动作/衣服/场景/运镜…" style="flex:1">
+<button id="genPrompt">拼提示词</button></div>
+<pre id="promptOut"></pre>
+<h3>剪最后 3 秒（ffmpeg 命令）</h3>
+<div class="bar"><input id="inFile" value="full.mp4" style="flex:1"><button id="genFfmpeg">生成命令</button></div>
+<pre id="ffmpegOut"></pre>
+<h3>交付前质检清单</h3><div id="qa"></div></main>
+<footer>开源版 · 数据只存浏览器 localStorage · MIT License</footer>
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function store(key,seed){try{const v=JSON.parse(localStorage.getItem(key));if(Array.isArray(v))return v;}catch(e){}return seed;}
+function save(key,v){localStorage.setItem(key,JSON.stringify(v));}
+function exportJSON(name,data){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download=name;a.click();}
+function importJSON(cb){const i=document.createElement('input');i.type='file';i.accept='.json';i.onchange=()=>{i.files[0].text().then(t=>cb(JSON.parse(t)));};i.click();}
+
+const KEY='replication-v1';
+const STEPS=['原片拆解','选人物','首帧锚图','定妆验收','出视频','逐镜验收','配 BGM','保存成片'];
+let projects=store(KEY,[]);let cur=null;
+function render(){
+ $('#projects').innerHTML=projects.map((p,i)=>`<button data-i="${i}" class="${i===cur?'on':''}">${esc(p.name)}（${p.done.filter(Boolean).length}/8）</button>`).join('')||'<span class="meta">暂无项目，先新建一个。</span>';
+ $$('#projects button').forEach(b=>b.onclick=()=>{cur=+b.dataset.i;render();});
+ const p=projects[cur];
+ $('#steps').innerHTML=p?STEPS.map((s,i)=>`<div class="step ${p.done[i]?'done':''}"><div class="n">${p.done[i]?'✓':i+1}</div>
+  <div class="grow"><b>${s}</b><div class="meta">${['抽帧拆动作、运镜、卡点、背景','固定人物身份与标志性配饰，其余照原片','生成含人物/衣服/场景的首帧图','核对脸、比例、配饰是否一致','按镜头表逐镜生成，超长分段尾帧接力拼接','逐镜对照原片打分，不合格只重做该镜','混回原音轨或配同节奏 BGM','完整版保留；交付版剪最后 3 秒'][i]}</div></div>
+  <button onclick="toggle(${i})">${p.done[i]?'撤销':'完成'}</button></div>`).join(''):'';
+ save(KEY,projects);
+}
+window.toggle=i=>{projects[cur].done[i]=!projects[cur].done[i];render();};
+$('#newProj').onclick=()=>{const n=$('#projName').value.trim();if(!n)return alert('先填项目名');
+ projects.unshift({name:n,duration:+$('#duration').value||0,ratio:$('#ratio').value,done:Array(8).fill(false)});cur=0;render();};
+$('#genShots').onclick=()=>{const n=Math.min(30,Math.max(1,+$('#shotCount').value||3));
+ const shots=Array.from({length:n},(_,i)=>({shot:i+1,start_sec:null,end_sec:null,shot_size:'中景',camera:'固定机位',action:'',expression:'',outfit:'',scene:'',bgm_beat:'',prompt:'',qa_score:null,retries:0}));
+ $('#shotsOut').textContent=JSON.stringify({project:projects[cur]?.name||'',ratio:projects[cur]?.ratio||'9:16 竖屏',shots},null,2);};
+$('#copyShots').onclick=()=>navigator.clipboard.writeText($('#shotsOut').textContent).then(()=>alert('已复制'));
+$('#genPrompt').onclick=()=>{const keep=$('#keep').value.trim()||'人物脸部与标志性配饰';
+ const scene=$('#scene').value.trim()||'动作、衣服、场景、运镜、卡点';
+ $('#promptOut').textContent=`一比一复刻参考视频：只固定${keep}不变；其余全部照原片复刻——${scene}，发型、表情、画风、背景、画幅、时长与原片一致。真实比例，去 AI 味，交付前抽帧对照原片验收。`;};
+$('#genFfmpeg').onclick=()=>{const f=$('#inFile').value.trim()||'full.mp4';const d=projects[cur]?.duration;
+ $('#ffmpegOut').textContent=d>3?`ffmpeg -i ${f} -t ${(d-3).toFixed(2)} -c copy delivery.mp4  # 原片 ${d}s，剪最后 3 秒`
+ :`# 先在项目里填原片时长（>3 秒才裁剪）\nffmpeg -i ${f} -t <时长-3> -c copy delivery.mp4`;};
+const QA=['画幅与原片一致（竖版不出横屏）','人物脸与定妆参考一致，无漂移','标志性配饰在场','动作/运镜/卡点逐镜对照原片','衣服场景照原片，无自创元素','拼接处无硬跳、人物大小一致','音轨完整，BGM 节奏对齐','交付版已剪最后 3 秒，完整版保留'];
+$('#qa').innerHTML=QA.map((q,i)=>`<label class="step" style="cursor:pointer"><input type="checkbox" id="qa${i}"><span>${q}</span></label>`).join('');
+render();</script></body></html>
